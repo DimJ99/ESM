@@ -52,7 +52,7 @@ export const NAMES = [
   { id: 'milica', en: 'Milica', g: 'f', sr: 'Milica Milice Milici Milicu Milice Milicom Milici', mk: 'Милица' },
   { id: 'elena', en: 'Elena', g: 'f', sr: 'Elena Elene Eleni Elenu Elena Elenom Eleni', mk: 'Елена' },
   { id: 'sara', en: 'Sara', g: 'f', sr: 'Sara Sare Sari Saru Saro Sarom Sari', mk: 'Сара' },
-  { id: 'konstantina', en: 'Konstantina', g: 'f', sr: 'Konstantina Konstantine Konstantini Konstantinu Konstantina Konstantinom Konstantini', mk: 'Константина' },
+  { id: 'biljana', en: 'Biljana', g: 'f', sr: 'Biljana Biljane Biljani Biljanu Biljana Biljanom Biljani', mk: 'Билјана' },
 ];
 
 // Family and friends, from the noun list, with an owner: my (0), your (1), our (4).
