@@ -34,7 +34,4 @@ progress stays on the device.
 - After every answer: the full conjugation table for that tense, plus the conjugation group
 - Bleed detector: the other language's word in either script (*jadam* for *jedem*) is its own tracked skill
 - Answer speed is logged; a skill only reaches mastered when it's correct *and* fast
-- Weekly checkpoint per language: 30 balanced questions, kept apart from practice, tracked and exportable as CSV
-
-Plans to add Nouns and Sentances!
-За Константина <3
+- Weekly checkpoint per language: 30 balanced questions, kept apart from practice, tracked and exportable as CS
