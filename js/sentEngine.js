@@ -17,7 +17,9 @@ import { VERB_BY_ID, LANGS, TENSES, formsFor, hintFor, hasLang, normalize, loose
 import { NOUN_BY_ID, srSlot, agreeSR, mkPoss, CASES, CASE_NAMES } from './nounEngine.js';
 import { ADJ_BY_ID } from './adjectives.js';
 import { NAMES, FAMILY, PEOPLE_PL, OWNER_IDS, ONE_OWNER, EN_FAMILY, CITIES, VENUES, EXTRA_NOUNS, EN_NOUNS, WHEN, ADVERBS, HOURS,
-  NUMBERS, WORDS, EXTRA_VERBS, EN_PAST, EN_ING, TEMPLATES } from './sentences.js';
+  NUMBERS, WORDS, EXTRA_VERBS, EN_PAST, EN_ING, TEMPLATES, XADV, LEX } from './sentences.js';
+const X_BY_ID = Object.fromEntries(XADV.map(a => [a.id, a]));
+const LEX_OF = val => LEX[val.set].find(o => o.id === val.id);
 
 export { TEMPLATES };
 
@@ -126,6 +128,18 @@ export function enVerb(base, tense, p, neg, prog = false) {
   }
   if (tense === 'past') return neg ? `didn't ${w}${tail}` : enPast(w) + tail;
   return `${neg ? "won't" : 'will'} ${w}${tail}`;
+}
+
+// English question: [auxiliary, rest] — "are" + "going", "did" + "go", "will" + "be".
+export function enAsk(base, tense, p, prog = false) {
+  const [w, ...rest] = base.split(' ');
+  const tail = rest.length ? ' ' + rest.join(' ') : '';
+  const be = ['am', 'are', 'is', 'are', 'are', 'are'][p];
+  if (base === 'be') return tense === 'pres' ? [be, ''] : tense === 'past' ? [p === 0 || p === 2 ? 'was' : 'were', ''] : ['will', 'be'];
+  if (base === 'can') return tense === 'pres' ? ['can', ''] : tense === 'past' ? ['could', ''] : ['will', 'be able to'];
+  if (tense === 'pres') return prog ? [be, enIng(w) + tail] : [p === 2 ? 'does' : 'do', w + tail];
+  if (tense === 'past') return ['did', w + tail];
+  return ['will', w + tail];
 }
 
 const contract = s => s.replace(/\bI am\b/g, "I'm").replace(/\byou are\b/g, "you're").replace(/\b(he|she|it) is\b/g, "$1's")
@@ -332,6 +346,11 @@ function slotForms(val, lang, mod, item) {
       const h = w[lang + 'H'];
       return { alts: alts(w[lang]), hint: h ? h.split(' · ') : [alts(w[lang])[0]], word: `sword|${lang}|${val.k === 'when' ? 'w' : 'a'}:${val.id}`, fixed: true };
     }
+    case 'lex': {
+      const o = LEX_OF(val);
+      const a = alts(mod === 'to' && o.to?.[lang] || o[lang]);
+      return { alts: a, hint: [a[0]], word: `sword|${lang}|lx:${val.set}.${val.id}`, fixed: true, gram: o.gram?.[lang] };
+    }
     case 'hour': {
       const h = HOUR_BY_ID[val.id];
       return { alts: [h[lang]], hint: [h[lang]], fixed: true };
@@ -447,10 +466,12 @@ function enSlot(val, mod, item, sp0) {
     case 'hour': return HOUR_BY_ID[val.id].en;
     case 'rec': return enObjPron(val.p, val.g);
     case 'padj': return ADJ_BY_ID[val.id].en.split(/[ /]/)[0];
+    case 'lex': return LEX_OF(val).en;
   }
   return '';
 }
 
+const HABIT = new Set(['everyday', 'everymorning', 'everysat', 'evenings', 'weekends']);
 const AUX_EN = /^(am|are|is|was|were|will|won't|have|has|had|do|does|did|don't|doesn't|didn't|can|can't|could|couldn't|aren't|isn't|wasn't|weren't)$/;
 
 export function sentEnglish(item) {
@@ -459,32 +480,48 @@ export function sentEnglish(item) {
   const subj = subjectOf(item);
   const neverAdv = Object.values(item.fill).some(v => v?.k === 'adv' && ADV_BY_ID[v.id].neg);
   const enNeg = item.neg && !neverAdv;
+  const X = item.fill.X ? X_BY_ID[item.fill.X] : null;
+  const asking = !!(t.ask || item.fill.ask);
+  const habit = HABIT.has(item.fill.when?.id);    // every morning → "I go", not "I'm going"
   const verb = (which, mod) => {
     const v = which === 'V2' ? t.v2 : t.v;
     const base = typeof v.en === 'string' ? v.en : v.en[item.tense];
     if (which === 'V2' && v.mode === 'da') return base;
-    const prog = which === 'V2' ? !!t.enProg2 : !!t.enProg;
-    let s = enVerb(base, item.tense, subj.person, which === 'V' && enNeg, prog);
+    const prog = !habit && (which === 'V2' ? !!t.enProg2 : !!t.enProg);
+    const neg = which === 'V' && enNeg;
+    let s = enVerb(base, item.tense, subj.person, neg, prog);
+    if (mod === '__x') mod = X.en;
     if (mod) {
       const ws = s.split(' ');
-      s = ws.length > 1 && AUX_EN.test(ws[0]) ? [ws[0], mod, ...ws.slice(1)].join(' ') : `${mod} ${s}`;
+      if (neg && !(/^(am|is|are|was|were)$/.test(ws[0]) && ws[1] === 'not')) s = `${mod} ${s}`;   // probably won't go
+      else s = AUX_EN.test(ws[0]) && (ws.length > 1 || /^(am|is|are|was|were)$/.test(ws[0])) ? [ws[0], mod, ...ws.slice(1)].join(' ') : `${mod} ${s}`;
     }
     return s;
   };
   const sub = (m, name, mod) => {
+    if (name === 'Q') {
+      const base = typeof t.v.en === 'string' ? t.v.en : t.v.en[item.tense];
+      const [aux, rest] = enAsk(base, item.tense, subj.person, !!t.enProg && !habit);
+      return `${aux} ${subj.en}${rest ? ' ' + rest : ''}`;
+    }
     if (name === 'S') return subj.en;
     if (name === 's') return subj.enPron;
     if (name === 'V' || name === 'V2') return verb(name, mod);
     return enSlot(item.fill[name], mod, item, spec(t.s?.[name] || {}));
   };
+  let pat = t.en;
+  if (asking) pat = pat.replace('{S} {V}', '{Q}');
+  if (X?.pos === 'front') pat = `${X.en} ${pat}`;
+  else if (X?.pos === 'mid') pat = pat.replace('{V}', '{V:__x}');
+  else if (X) pat = item.fill.when && pat.includes('{when}') ? pat.replace('{when}', `${X.en} {when}`) : `${pat} ${X.en}`;
   // optional groups: dropped when a slot inside is empty
-  let s = t.en.replace(/\[([^\]]*)\]/g, (m, inner) => {
+  let s = pat.replace(/\[([^\]]*)\]/g, (m, inner) => {
     const names = [...inner.matchAll(/\{(\w+)(?::\w+)?\}/g)].map(x => x[1]);
     return names.some(n => !['S', 's', 'V', 'V2'].includes(n) && !item.fill[n]) ? '' : inner;
   });
   s = s.replace(/\{(\w+)(?::([\w ]+))?\}/g, (m, name, mod) => sub(m, name, mod) ?? '');
-  s = contract(s.replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim());
-  return s.charAt(0).toUpperCase() + s.slice(1) + '.';
+  s = contract(s.replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim()).replace(/,$/, '');
+  return s.charAt(0).toUpperCase() + s.slice(1) + (asking ? '?' : '.');
 }
 
 // ---------- building the sentence ----------
@@ -524,10 +561,84 @@ export function buildSentence(item) {
     ch.conj = ei === 0 && el.type === 'lit';
     chunks.push(ch);
   }));
+  const X = item.fill?.X ? X_BY_ID[item.fill.X] : null;
+  if (X) {
+    const a = alts(X[lang]);
+    const ch = { k: 'fixed', alts: a, hint: [a[0]], word: `sword|${lang}|x:${X.id}`, clause: 0, conj: false };
+    const c0 = chunks.filter(c => c.clause === 0);
+    let at;
+    const where = X.sl || X.pos;
+    const vi = chunks.findIndex(c => c.clause === 0 && c.k === 'verb');
+    if (where === 'front') { at = 0; ch.paren = X.en.endsWith(','); ch.conj = ch.paren; }
+    else if (where === 'mid') at = Math.max(0, vi);
+    else if (where === 'post') at = vi + 1;
+    else {
+      const w = chunks.findIndex(c => c.clause === 0 && c.isWhen);
+      at = w >= 0 ? w : chunks.indexOf(c0.at(-1)) + 1;
+    }
+    chunks.splice(at, 0, ch);
+  }
+  // Serbian yes/no questions: verb + li (Ideš li…? Jesi li bio…? Hoćeš li doći…?) is shown, da li… is accepted too
+  const liChunks = lang === 'sr' && item.fill?.ask ? srLiQuestion(chunks.map(c => ({ ...c })), item) : null;
+  if (item.fill?.ask) {
+    const a = lang === 'sr' ? 'da li' : 'дали';
+    chunks.unshift({ k: 'fixed', alts: [a], hint: [a], word: `sword|${lang}|${lang === 'sr' ? 'da_li' : 'дали'}`, clause: 0, conj: true });
+  }
+  const res = finishSentence(chunks, item, clauses.length);
+  if (liChunks) {
+    const li = finishSentence(liChunks, item, clauses.length);
+    res.variants = [li, { chunks: res.chunks, canonical: res.canonical }];
+    res.chunks = li.chunks; res.canonical = li.canonical;
+  }
+  cache.set(item, res);
+  return res;
+}
+
+const SR_AUX_LONG = { sam: 'jesam', si: 'jesi', je: 'je', smo: 'jesmo', ste: 'jeste', su: 'jesu',
+  'ću': 'hoću', 'ćeš': 'hoćeš', 'će': 'hoće', 'ćemo': 'hoćemo', 'ćete': 'hoćete' };
+
+// The verb goes first, its auxiliary in the long form, li right after: Jeste li živele u Londonu?
+function srLiQuestion(chunks, item) {
+  const vi = chunks.findIndex(c => c.clause === 0 && c.k === 'verb');
+  if (vi < 0) return null;
+  const v = chunks[vi];
+  const out = [], seen = new Set();
+  for (const a0 of v.alts) {
+    const a = typeof a0 === 'string' ? { core: words(a0), cl: [] } : a0;
+    if (a.core[0] === 'da') continue;
+    const aux = a.cl.find(c => SR_AUX_LONG[c]);
+    let alt;
+    if (aux) alt = { core: [SR_AUX_LONG[aux], ...a.core], cl: ['li', ...a.cl.filter(c => c !== aux)] };
+    else if (item.tense === 'past') alt = { core: ['je', ...a.core], cl: ['li', ...a.cl] };    // vratio se → je li se vratio
+    else if (item.tense === 'fut') continue;                                                  // putovaćeš: no room for li
+    else alt = { core: a.core, cl: ['li', ...a.cl] };
+    const key = alt.core.join(' ') + '|' + alt.cl.join(' ');
+    if (!seen.has(key)) { seen.add(key); out.push(alt); }
+  }
+  if (!out.length) return null;
+  chunks.splice(vi, 1);
+  if (out[0].core.length === 1) { chunks.unshift({ ...v, alts: out, conj: false }); return chunks; }   // Ideš li…?
+  // Jesi li / Hoće li … as its own piece, so the subject can sit inside: Je li se Marko vratio?
+  const auxAlts = [], restAlts = [], k1 = new Set(), k2 = new Set();
+  for (const a of out) {
+    const x = { core: [a.core[0]], cl: a.cl }, y = { core: a.core.slice(1), cl: [] };
+    const kx = x.core[0] + '|' + x.cl.join(' '), ky = y.core.join(' ');
+    if (!k1.has(kx)) { k1.add(kx); auxAlts.push(x); }
+    if (!k2.has(ky)) { k2.add(ky); restAlts.push(y); }
+  }
+  const aux = { k: 'fixed', alts: auxAlts, hint: [], clause: 0, conj: false, gram: '' };
+  // whatever stood before the verb stays before it: Hoćeš li opet biti…, Je li se Marko vratio…
+  const before = chunks.slice(0, vi), after = chunks.slice(vi);
+  const subj = before.filter(c => c.k === 'subj'), pre = before.filter(c => c.k !== 'subj');
+  return [aux, ...subj, ...pre, { ...v, alts: restAlts, conj: false }, ...after];
+}
+
+function finishSentence(chunks, item, nClauses) {
+  const lang = item.lang;
   for (const ch of chunks) ch.alts = ch.alts.map(a => typeof a === 'string' ? { core: words(a), cl: [] } : a);
   // Serbian future after something else: "Moji roditelji će kupiti", not "kupiće"
   if (lang === 'sr' && item.tense === 'fut') chunks.forEach((ch, i) => {
-    if (ch.k !== 'verb' || ch.da || !chunks.slice(0, i).some(c => c.clause === ch.clause && !c.opt && !c.conj)) return;
+    if (ch.k !== 'verb' || ch.da || !chunks.slice(0, i).some(c => c.clause === ch.clause && !c.opt && !c.paren)) return;
     const j = ch.alts.findIndex(a => a.cl.some(c => c.startsWith('ć')) && a.core[0] !== 'da');
     if (j > 0) ch.alts.unshift(...ch.alts.splice(j, 1));
   });
@@ -536,10 +647,8 @@ export function buildSentence(item) {
     ch.display = displayOf(ch.alts[0]);
     ch.skills = chunkSkills(ch, lang);
   }
-  const canonical = assemble(chunks, lang, clauses.length);
-  const res = { chunks, canonical, en: sentEnglish(item) };
-  cache.set(item, res);
-  return res;
+  const canonical = assemble(chunks, lang, nClauses, !!(tmplOf(item).ask || item.fill?.ask));
+  return { chunks, canonical, en: sentEnglish(item) };
 }
 
 const displayOf = a => a.cl.length ? [...a.core, ...a.cl].join(' ') : a.core.join(' ');
@@ -549,7 +658,7 @@ function elemChunk(el, item, lang, subj, clause) {
   if (el.name === 'S') {
     if (subj.np) {
       const f = slotForms(subj.np, lang, 'nom', item);
-      return { k: 'subj', ...f, alts: f.alts };
+      return { k: 'subj', ...f, alts: f.alts, gram: gramOf(lang, 'S') };
     }
     const forms = uniq(subj.genders[lang].flatMap(g => pronounsOf(lang, subj.person, subj.person === 5 || subj.person === 2 ? g : g)));
     return { k: 'subj', opt: true, alts: subj.person === 2 ? pronounsOf(lang, 2, item.g) : forms, hint: [pronounsOf(lang, subj.person, item.g)[0]] };
@@ -562,13 +671,47 @@ function elemChunk(el, item, lang, subj, clause) {
   if (!f) return null;
   let main = f.main;
   if (!main && lang === 'sr' && ['acc', 'dat', 'gen'].includes(el.mod) && !f.fixed) main = `sfr|sr|${el.mod}`;
-  return { k: f.fixed ? 'fixed' : f.isAdj ? 'pa' : 'np', ...f, main };
+  return { k: f.fixed ? 'fixed' : f.isAdj ? 'pa' : 'np', ...f, main, gram: gramOf(lang, el.name, el.mod, val, f, null, item), isWhen: val.k === 'when' };
+}
+
+// A short grammar label for a noun chunk in the feedback table: "sa + instrumental · with".
+const CASE_EN = { nom: 'nominative', gen: 'genitive', dat: 'dative', acc: 'accusative', ins: 'instrumental', loc: 'locative' };
+const PLACE_CASE = { to: 'acc', at: 'loc', from: 'gen' };
+const PLACE_ROLE = { to: 'where to', at: 'where', from: 'from where' };
+const PREP_ROLE = { sa: 'with', s: 'with', o: 'about', kod: "at someone's", za: 'for', malo: 'a little of', blizu: 'near',
+  'со': 'with', 'кај': "at someone's", 'малку': 'a little of', 'близу до': 'near', 'блиску до': 'near' };
+function gramOf(lang, name, mod, val, f, prepWord, item) {
+  if (name === 'S') return lang === 'sr' ? 'nominative · subject' : 'subject';
+  if (val?.k === 'lex') return f?.gram || '';
+  if (!val || !f || ['when', 'adv', 'hour'].includes(val.k)) return '';
+  if (f.isAdj) return lang === 'sr' ? 'nominative · matches the subject' : 'matches the subject';
+  if (f.count) {
+    if (lang === 'mk') return 'counted form · after a number';
+    const fem = NOUN(val.id).sr.g === 'f';
+    return val.n >= 5 ? 'genitive plural · after 5 and up' : fem ? 'plural · after 2–4' : 'genitive singular · after 2–4';
+  }
+  if (PLACE_CASE[mod]) {
+    if (f.fixed && val.id === 'home') return 'set phrase · ' + PLACE_ROLE[mod];
+    const p = f.prep?.[0] || (f.fixed ? f.alts[0].split(' ')[0] : '');
+    return lang === 'sr' ? `${p} + ${CASE_EN[PLACE_CASE[mod]]} · ${PLACE_ROLE[mod]}` : `${p} · ${PLACE_ROLE[mod]}`;
+  }
+  const t = tmplOf(item);
+  const oc = t.oc && t.oc.slot === name && (!t.oc.langs || t.oc.langs.includes(lang)) ? t.oc.case : null;
+  if (lang === 'sr') {
+    const c = CASE_EN[mod] || 'nominative';
+    if (prepWord) return `${prepWord} + ${c}${PREP_ROLE[prepWord] ? ' · ' + PREP_ROLE[prepWord] : ''}`;
+    return c + (mod === 'acc' ? ' · object' : mod === 'dat' ? ' · to / for whom' : '');
+  }
+  if (prepWord === 'на' && oc === 'dat') return 'на + indirect object · doubled with му/ѝ/им';
+  const role = prepWord === 'за' ? (val.k === 'city' ? 'about' : 'for') : PREP_ROLE[prepWord];
+  if (prepWord) return `${prepWord} + noun${mod === 'def' ? ' (definite)' : ''}${role ? ' · ' + role : ''}`;
+  return oc === 'acc' ? 'direct object · doubled with го/ја/ги' : 'direct object';
 }
 
 // "[sa/s {who:ins}]" — the preposition and its noun as one chunk; the preposition's case is the skill.
 function groupChunk(el, item, lang, subj, clause) {
   const parts = [];
-  let slot = null, prep = null, mod = null;
+  let slot = null, prep = null, mod = null, name = null, sval = null;
   for (const it of el.items) {
     if (it.type === 'lit') { parts.push({ alts: it.alts, hint: [it.alts[0]] }); if (!slot) prep = it; continue; }
     let f;
@@ -580,7 +723,7 @@ function groupChunk(el, item, lang, subj, clause) {
       if (!val) return null;
       f = slotForms(val, lang, it.mod, item);
     }
-    slot = f; mod = it.mod;
+    slot = f; mod = it.mod; name = it.name; sval = item.fill[it.name];
     parts.push(f);
   }
   const prepWord = prep ? prep.raw.split('/')[0].replace(/_/g, ' ') : null;
@@ -588,7 +731,8 @@ function groupChunk(el, item, lang, subj, clause) {
   if (prep && el.items.some(i => i.name === 'S')) main = `sword|${lang}|${prep.raw.split('/')[0]}`;
   else if (prep) main = lang === 'sr' && CASE_IDX[mod] != null ? `sfr|sr|${prepWord}+${mod}` : `sfr|${lang}|${prepWord}`;
   return { k: 'np', ...slot, alts: cartesian(parts.map(p => p.alts)), hint: parts.flatMap(p => p.hint),
-    prep: prep ? prep.alts.map(normalize) : slot.prep, main, subjGroup: el.items.some(i => i.name === 'S') };
+    prep: prep ? prep.alts.map(normalize) : slot.prep, main, subjGroup: el.items.some(i => i.name === 'S'),
+    gram: gramOf(lang, name, mod, sval, slot, prepWord, item) };
 }
 
 function chunkSkills(ch, lang) {
@@ -599,7 +743,7 @@ function chunkSkills(ch, lang) {
 }
 
 // The canonical sentence: Serbian clitics gathered into one cluster in second position.
-function assemble(chunks, lang, nClauses) {
+function assemble(chunks, lang, nClauses, ask = false) {
   const parts = [];
   for (let ci = 0; ci < nClauses; ci++) {
     const cs = chunks.filter(c => c.clause === ci && !c.opt);
@@ -608,6 +752,7 @@ function assemble(chunks, lang, nClauses) {
     let at = -1;
     cs.forEach((c, i) => {
       const core = c.alts[0].core;
+      if (c.paren) { toks.push(...core.slice(0, -1), core.at(-1) + ','); return; }
       if (at < 0 && cluster.length && core.length) {
         if (c.conj) at = core.length;
         else if (c.k === 'verb') at = core[0] === 'ne' ? 2 : 1;
@@ -630,7 +775,7 @@ function assemble(chunks, lang, nClauses) {
   }
   // no comma before jer / zato što / затоа што / бидејќи
   const s = parts.reduce((acc, p) => !acc ? p : acc + (NO_COMMA.test(p) ? ' ' : ', ') + p, '');
-  return s.charAt(0).toUpperCase() + s.slice(1) + '.';
+  return s.charAt(0).toUpperCase() + s.slice(1) + (ask ? '?' : '.');
 }
 
 const MK_COP = new Set(['сум', 'си', 'е', 'сме', 'сте', 'се']);
@@ -669,19 +814,20 @@ function candidatesFor(ch, toks, eq) {
     }
     for (let i = 0; i < toks.length; i++) {
       const none = Array(toks.length).fill(null);
-      const span = findCoreAt(alt.core, toks, none, eq, i);
+      const span = findCoreAt(alt.core, toks, none, eq, i, alt.cl);
       if (span) out.push({ alt: a, span, cl: alt.cl });
     }
   });
   return out;
 }
 
-function findCoreAt(core, toks, used, eq, i) {
+function findCoreAt(core, toks, used, eq, i, cl = []) {
   if (used[i] || !eq(toks[i], core[0])) return null;
   const span = [i];
   let j = i + 1, k = 1;
   while (k < core.length) {
-    while (j < toks.length && isSrClitic(toks[j]) && !eq(toks[j], core[k])) j++;
+    // clitics may sit inside the core (Hoćeš li nas čekati); nas / vas count as this chunk's own
+    while (j < toks.length && (isSrClitic(toks[j]) || cl.includes(toks[j])) && !eq(toks[j], core[k])) j++;
     if (j < toks.length && eq(toks[j], core[k])) { span.push(j); k++; j++; } else return null;
   }
   return span;
@@ -738,18 +884,26 @@ function bestMatch(chunks, toks, used) {
   });
 }
 
-export function checkSent(item, rawAnswer, { lenient } = {}) {
-  const { chunks, canonical } = buildSentence(item);
+export function checkSent(item, rawAnswer, opts = {}) {
+  const b = buildSentence(item);
+  if (!b.variants) return checkWith(item, rawAnswer, opts, b);
+  const rank = r => ({ correct: 0, close: 1, wrong: 2 })[r.result] * 100 + r.chunks.filter(c => c.status === 'bad').length;
+  const rs = b.variants.map(v => checkWith(item, rawAnswer, opts, v));
+  const best = rs.reduce((x, y) => rank(y) < rank(x) ? y : x);
+  return { ...best, expected: b.canonical, accepted: b.variants.map(v => v.canonical) };
+}
+
+function checkWith(item, rawAnswer, { lenient } = {}, { chunks, canonical }) {
   const expected = canonical;
   const toks = normalize(rawAnswer).split(' ').filter(Boolean);
   const base = { expected, accepted: [expected] };
-  if (!toks.length) return { ...base, result: 'wrong', error: 'blank', chunks: chunks.map(c => ({ text: c.display, status: 'bad', error: 'blank' })), blame: [], hard: [] };
+  if (!toks.length) return { ...base, result: 'wrong', error: 'blank', chunks: chunks.map(c => ({ text: c.display, status: 'bad', error: 'blank', gram: c.gram || '' })), blame: [], hard: [] };
 
   // the wrong alphabet altogether: Ići ću… typed in Cyrillic, or Macedonian in Latin
   const cyr = toks.join('').match(/[а-яѓђѕјљњќћџѐѝ]/g)?.length || 0, lat = toks.join('').match(/[a-zčćšžđ]/g)?.length || 0;
   if ((item.lang === 'sr' ? cyr > lat : lat > cyr)) {
     return { ...base, result: 'wrong', error: 'script', blame: [], hard: chunks.flatMap(c => c.skills.filter(k => /^(svoc|nstem)/.test(k))),
-      chunks: chunks.map(c => ({ text: c.display, status: 'bad', error: 'script', hint: c.hint.join(' · ') })) };
+      chunks: chunks.map(c => ({ text: c.display, status: 'bad', error: 'script', hint: c.hint.join(' · '), gram: c.gram || '' })) };
   }
 
   const used = Array(toks.length).fill(null);
@@ -790,7 +944,7 @@ export function checkSent(item, rawAnswer, { lenient } = {}) {
   return {
     ...base, result, error, blame: uniq(blame), hard: uniq(hard), extra,
     chunks: chunks.map((c, i) => ({ text: c.display, status: c.opt && !state[i].status ? 'opt' : state[i].status,
-      error: state[i].error, given: state[i].given, hint: c.hint.join(' · ') })),
+      error: state[i].error, given: state[i].given, hint: c.hint.join(' · '), gram: c.gram || '' })),
   };
 }
 
@@ -1031,6 +1185,9 @@ export function sentSkillName(key) {
     const [t, id] = a.includes(':') ? a.split(':') : ['l', a];
     if (t === 'w') return `${L} · time · ${WHEN_BY_ID[id]?.en} (${sp((WHEN_BY_ID[id]?.[lang] || '').split('/')[0])})`;
     if (t === 'a') return `${L} · how often · ${ADV_BY_ID[id]?.en} (${(ADV_BY_ID[id]?.[lang] || '').split('/')[0]})`;
+    if (t === 'x') return `${L} · word · ${X_BY_ID[id]?.en.replace(',', '')} (${sp((X_BY_ID[id]?.[lang] || '').split('/')[0])})`;
+    if (t === 'lx') { const [set, lid] = id.split('.'); const o = LEX[set]?.find(e => e.id === lid);
+      return `${L} · word · ${o?.en} (${sp((o?.[lang] || '').split('/')[0])})`; }
     return `${L} · word · ${sp(id)}${WORDS[lang]?.[id] ? ` (${WORDS[lang][id]})` : ''}`;
   }
   if (k === 'svoc') {
@@ -1075,7 +1232,12 @@ function peopleCandidates(subjVal) {
   return PEOPLE_PL.flatMap(id => OWNER_IDS.map(o => ({ k: 'ppl', id, o }))).filter(v => !subjVal || v.id !== subjVal.id);
 }
 
+// "you all … your wife": vaš / ваш with one-owner relatives is odd; leave those out.
 function candidates(name, s, item, fill) {
+  const c = candidates0(name, s, item, fill);
+  return item.person === 4 && !fill.S ? c.filter(v => !(v.k === 'fam' && v.o === 1 && ONE_OWNER.has(v.id))) : c;
+}
+function candidates0(name, s, item, fill) {
   const t = tmplOf(item);
   const only = s.only ? new Set(s.only) : null;
   const ok = id => !only || only.has(id);
@@ -1094,7 +1256,8 @@ function candidates(name, s, item, fill) {
       return r < 0.6 ? names : fam;
     }
     case 'obj': return (s.only || []).filter(id => NOUN(id)?.sr && NOUN(id)?.mk).map(id => ({ k: 'obj', id }));
-    case 'when': return WHEN.filter(w => w.t.split(' ').includes(item.tense) && ok(w.id)).map(w => ({ k: 'when', id: w.id }));
+    case 'when': return WHEN.filter(w => w.t.split(' ').includes(s.tense || item.tense) && ok(w.id)).map(w => ({ k: 'when', id: w.id }));
+    case 'lex': return LEX[s.set].filter(o => ok(o.id)).map(o => ({ k: 'lex', set: s.set, id: o.id }));
     case 'adv': return ADVERBS.filter(a => !!a.neg === !!item.neg).map(a => ({ k: 'adv', id: a.id }));
     case 'hour': return HOURS.map(h => ({ k: 'hour', id: h.id }));
     case 'rec': {
@@ -1126,7 +1289,7 @@ export function withFill(item) {
   if (item.fill) return item;
   const t = tmplOf(item);
   const fill = {};
-  const it = { ...item, g: item.g || (Math.random() < 0.5 ? 'm' : 'f') };
+  const it = { ...item, g: item.g || t.g || (Math.random() < 0.5 ? 'm' : 'f') };
   if (t.subj === 'np' || (t.subj === 'any' && item.person === 2 && Math.random() < 0.5)) fill.S = pick(personCandidates({}, null));
   else if (t.subj === 'any' && item.person === 5 && Math.random() < 0.35) fill.S = pick(peopleCandidates());
   for (const [name, raw] of Object.entries(t.s || {})) {
@@ -1135,7 +1298,20 @@ export function withFill(item) {
     const c = candidates(name, s, it, fill);
     fill[name] = c.length ? (s.t === 'obj' ? decorateObj(pick(c), s) : pick(c)) : null;
   }
+  if (canAsk(t, it) && Math.random() < 0.2) fill.ask = true;
+  if (t.x && Math.random() < 0.3) {
+    const pl = subjectOf({ ...it, fill }).pl;
+    const xs = t.x.map(e => e.split(':')).filter(([, pol]) => !pol || (pol === 'neg') === !!it.neg).map(([id]) => X_BY_ID[id])
+      .filter(a => a.t.split(' ').includes(it.tense) && (!it.neg || a.negOk || t.x.includes(a.id + ':neg'))
+      && (!a.pl || pl) && (!fill.ask || a.pos === 'end') && !(a.id === 'rightaway' && fill.when) && !(a.id === 'quickly' && fill.when) && !(a.notI && it.person === 0 && !fill.S) && !(a.id === 'again' && HABIT.has(fill.when?.id)) && !(a.id === 'together' && Object.values(fill).some(v => v && ['name', 'fam', 'ppl'].includes(v.k) && v !== fill.S)));
+    if (xs.length) fill.X = pick(xs).id;
+  }
   return { ...it, fill };
+}
+
+// Yes/no questions from statements: "Are you going home?" · Da li ideš kući? · Дали одиш дома?
+function canAsk(t, item) {
+  return !t.ask && !item.neg && ![0, 3].includes(item.person) && /^\{S\} \{V\}/.test(t.en) && !t.en.includes('|') && !t.sr.includes('|');
 }
 
 function dummyFill(item) {
@@ -1168,7 +1344,7 @@ export const sentExists = item => !!tmplOf(item) && !!tmplOf(item)[item.lang];
 export const sentLabel = item => item.fill ? sentEnglish(item) : tmplOf(item)?.title || item.tid;
 export const sentTheme = item => tmplOf(item)?.theme || 'other';
 export const SENT_THEMES = { travel: 'going places', people: 'people', food: 'food & drink', feelings: 'how you feel',
-  plans: 'plans', daily: 'daily life', other: 'other' };
+  plans: 'plans', daily: 'daily life', questions: 'questions', chat: 'small talk', other: 'other' };
 
 // The note to show after answering (a word's quirk), if any.
 export function sentNote(item) {

@@ -145,3 +145,93 @@ test('every scene builds, in both languages, and accepts its own answer', () => 
     assert.ok(sentSkills(p, skillsOf).length > 0, p.tid);
   }
 });
+
+test('yes/no and wh questions', () => {
+  const home = { place: { k: 'venue', id: 'home' } };
+  const q = S('sr', 'go-venue', 'pres', 1, { ...home, ask: true });
+  assert.equal(buildSentence(q).en, 'Are you going home?');
+  assert.equal(buildSentence(q).canonical, 'Ideš li kući?');
+  ok(q, 'Da li ideš kući?');
+  assert.equal(buildSentence({ ...q, lang: 'mk' }).canonical, 'Дали одиш дома?');
+  const f = S('sr', 'go-venue', 'fut', 1, { ...home, ask: true });
+  assert.equal(buildSentence(f).en, 'Will you go home?');
+  assert.equal(buildSentence(f).canonical, 'Hoćeš li ići kući?');
+  ok(f, 'Da li ćeš ići kući');
+  const w = S('sr', 'q-where', 'past', 1, {});
+  assert.equal(buildSentence(w).en, 'Where were you?');
+  assert.equal(buildSentence(w).canonical, 'Gde si bio?');
+  ok(w, 'gde si bio');
+  assert.equal(buildSentence({ ...w, lang: 'mk' }).canonical, 'Каде беше?');
+  const d = S('sr', 'q-what-doing', 'pres', 2, { S: { k: 'name', id: 'marko' } });
+  assert.equal(buildSentence(d).en, 'What is Marko doing?');
+  ok(d, 'Šta Marko radi?');
+});
+
+test('extra adverbs: placement, commas, English position', () => {
+  const home = { place: { k: 'venue', id: 'home' } };
+  const p = S('sr', 'go-venue', 'fut', 0, { ...home, X: 'probably' });
+  assert.equal(buildSentence(p).en, "I'll probably go home.");
+  assert.equal(buildSentence(p).canonical, 'Verovatno ću ići kući.');
+  ok(p, 'Ići ću verovatno kući');
+  const n = S('sr', 'be-venue', 'past', 3, { place: { k: 'venue', id: 'school' }, X: 'probably' }, { neg: true });
+  assert.equal(buildSentence(n).en, "We probably weren't at school.");
+  const u = S('sr', 'only-minutes', 'pres', 5, { obj: { k: 'obj', id: 'minute', n: 3 }, X: 'unfortunately' });
+  assert.equal(buildSentence(u).en, 'Unfortunately, they only have three minutes.');
+  assert.equal(buildSentence(u).canonical, 'Nažalost, imaju samo tri minuta.');
+  const l = S('sr', 'help', 'past', 3, { who: { k: 'name', id: 'sara' }, X: 'luckily' });
+  assert.equal(buildSentence(l).canonical, 'Srećom, pomogli smo Sari.');
+  ok(l, 'Srećom smo pomogli Sari');
+  const a = S('sr', 'travel-to', 'pres', 3, { place: { k: 'city', id: 'pariz' }, X: 'again' });
+  assert.equal(buildSentence(a).en, "We're traveling to Paris again.");
+  assert.equal(buildSentence(a).canonical, 'Opet putujemo u Pariz.');
+  ok(a, 'Putujemo u Pariz opet');
+  assert.equal(buildSentence({ ...a, lang: 'mk' }).canonical, 'Пак патуваме во Париз.');
+  const r = S('sr', 'be-adj', 'pres', 0, { pa: { k: 'padj', id: 'tired' }, X: 'really' });
+  assert.equal(buildSentence(r).en, "I'm really tired.");
+  assert.equal(buildSentence({ ...r, lang: 'mk' }).canonical, 'Навистина сум уморен.');
+});
+
+test('small talk scenes', () => {
+  assert.equal(buildSentence(S('sr', 'lets-go', 'pres', 3, { out: { k: 'lex', set: 'out', id: 'coffee' }, when: { k: 'when', id: 'tomorrow' } })).canonical,
+    'Hajde da idemo na kafu sutra.');
+  const c = S('mk', 'cant-busy', 'pres', 0, {}, { neg: true });
+  assert.equal(buildSentence(c).en, "I can't today, I have plans.");
+  assert.equal(buildSentence(c).canonical, 'Не можам денес, имам обврски.');
+  const l = S('sr', 'sorry-late', 'past', 0, {});
+  assert.equal(buildSentence(l).en, 'Sorry I was late.');
+  assert.equal(buildSentence(l).canonical, 'Izvini što sam kasnio.');
+  const w = S('mk', 'weather', 'pres', 2, { pa: { k: 'padj', id: 'cold' } }, { g: 'n' });
+  assert.equal(buildSentence(w).en, "It's cold.");
+  assert.equal(buildSentence(w).canonical, 'Студено е.');
+  const o = S('sr', 'wait-outside', 'fut', 0, { rec: { k: 'rec', p: 1, g: 'm' }, where: { k: 'lex', set: 'where', id: 'outside' } });
+  assert.equal(buildSentence(o).en, "I'll wait for you outside.");
+  assert.equal(buildSentence(o).canonical, 'Čekaću te napolju.');
+  assert.equal(buildSentence({ ...o, lang: 'mk' }).canonical, 'Ќе те чекам надвор.');
+  // a habit takes the English simple present
+  const h = S('sr', 'help', 'pres', 3, { who: { k: 'name', id: 'sara' }, when: { k: 'when', id: 'everymorning' } });
+  assert.equal(buildSentence(h).en, 'We help Sara every morning.');
+});
+
+test('Serbian li questions are shown, da li is accepted', () => {
+  const home = { place: { k: 'venue', id: 'home' } };
+  const q = S('sr', 'go-venue', 'pres', 1, { ...home, ask: true });
+  assert.equal(buildSentence(q).canonical, 'Ideš li kući?');
+  ok(q, 'Da li ideš kući?');
+  ok(q, 'Ideš li kući?');
+  const f = S('sr', 'go-venue', 'fut', 4, { ...home, ask: true });
+  assert.equal(buildSentence(f).canonical, 'Hoćete li ići kući?');
+  ok(f, 'Da li ćete ići kući?');
+  const p = S('sr', 'live-in', 'past', 4, { place: { k: 'city', id: 'london' }, ask: true }, { g: 'f' });
+  assert.equal(buildSentence(p).canonical, 'Jeste li živele u Londonu?');
+  ok(p, 'Da li ste živele u Londonu?');
+  const w = S('sr', 'want-obj', 'pres', 1, { obj: { k: 'obj', id: 'apple' }, ask: true });
+  assert.equal(buildSentence(w).canonical, 'Hoćeš li jabuku?');
+  const r = S('sr', 'return-from', 'past', 2, { S: { k: 'name', id: 'marko' }, place: { k: 'city', id: 'pariz' }, ask: true });
+  assert.equal(buildSentence(r).canonical, 'Je li se Marko vratio iz Pariza?');
+  ok(r, 'Da li se Marko vratio iz Pariza?');
+  ok(r, 'Je li se vratio Marko iz Pariza?');
+  const h = S('sr', 'help', 'fut', 1, { who: { k: 'name', id: 'sara' }, ask: true });
+  ok(h, 'Hoćeš li pomoći Sari?');
+  const g = S('sr', 'lets-go', 'pres', 3, { out: { k: 'lex', set: 'out', id: 'outside' } });
+  assert.equal(buildSentence(g).canonical, 'Hajde da idemo napolje.');
+});

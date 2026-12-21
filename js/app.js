@@ -274,7 +274,8 @@ function sentTable(item) {
     const mark = { ok: '✓', close: '≈', bad: '✗', opt: '–' }[cls];
     const detail = c.status === 'bad'
       ? `${c.given ? `<s>${esc(c.given)}</s> · ` : ''}<span class="tag">${esc(ERROR_TYPES[c.error] || c.error || '')}</span>` : '';
-    return `<tr class="ch-${cls}"><th>${mark}</th><td><b>${esc(c.text)}</b><small>${esc(c.hint)}</small>${detail ? `<div>${detail}</div>` : ''}</td></tr>`;
+    const gram = c.gram ? `<em class="gram">${esc(c.gram)}</em>` : '';
+    return `<tr class="ch-${cls}"><th>${mark}</th><td><b>${esc(c.text)}</b><small>${esc(c.hint)}</small>${gram}${detail ? `<div>${detail}</div>` : ''}</td></tr>`;
   }).join('');
   const other = item.lang === 'sr' ? 'mk' : 'sr';
   let otherLine = '';

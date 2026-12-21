@@ -228,3 +228,123 @@ Tick ✓ or write the fix. One example per scene and tense; the words in each sl
 | usually | obično | обично | |
 | rarely | retko | ретко | |
 | never | nikad / nikada | никогаш | |
+
+## New — small talk & questions
+
+| # | Scene | Tense | English | Srpski | Македонски | OK? |
+|---|---|---|---|---|---|---|
+| 1 | where are you? | pres | Where are they? | Gde su? | Каде се? | |
+| 2 | where are you? | pres | Where are your parents now? | Gde su tvoji roditelji sada? | Каде се твоите родители сега? | |
+| 3 | where are you? | past | Where were you? | Gde si bila? | Каде беше? | |
+| 4 | where are you? | past | Where were they? | Gde su bili? | Каде беа? | |
+| 5 | what are you doing? | pres | What are you all doing? | Šta radite? | Што правите? | |
+| 6 | what are you doing? | pres | What is she doing today? | Šta radi danas? | Што прави денес? | |
+| 7 | what are you doing? | past | What did he do last night? | Šta je radio sinoć? | Што направи синоќа? | |
+| 8 | what are you doing? | past | What did you do last night? | Šta si radio sinoć? | Што направи синоќа? | |
+| 9 | when are you coming? | pres | When are you all coming? | Kad dolazite? | Кога доаѓате? | |
+| 10 | when are you coming? | pres | When are you coming? | Kad dolaziš? | Кога доаѓаш? | |
+| 11 | when are you coming? | fut | When will you come to Ohrid? | Kad ćeš doći u Ohrid? | Кога ќе дојдеш во Охрид? | |
+| 12 | when are you coming? | fut | When will you come to Belgrade? | Kad ćeš doći u Beograd? | Кога ќе дојдеш во Белград? | |
+| 13 | let's go for coffee | pres | Let's go for coffee this weekend. | Hajde da idemo na kafu ovog vikenda. | Ајде да одиме на кафе овој викенд. | |
+| 14 | let's go for coffee | pres | Let's go for coffee later. | Hajde da idemo na kafu kasnije. | Ајде да одиме на кафе подоцна. | |
+| 15 | can't today, I have plans | pres neg | You all can't today, you all have plans. | Ne možete danas, imate obaveze. | Не можете денес, имате обврски. | |
+| 16 | can't today, I have plans | pres neg | I can't today, I have plans. | Ne mogu danas, imam obaveze. | Не можам денес, имам обврски. | |
+| 17 | sorry I'm late | pres | Sorry we're late. | Izvini što kasnimo. | Извини што доцниме. | |
+| 18 | sorry I'm late | pres | Sorry I'm late. | Izvini što kasnim. | Извини што доцнам. | |
+| 19 | sorry I'm late | past | Sorry we were late. | Izvini što smo kasnili. | Извини што доцневме. | |
+| 20 | sorry I'm late | past | Sorry we were late. | Izvini što smo kasnile. | Извини што доцневме. | |
+| 21 | I'm outside | pres | Dimitrij is upstairs. | Dimitrij je gore. | Димитриј е горе. | |
+| 22 | I'm outside | pres | You're there. | Tamo si. | Таму си. | |
+| 23 | I'm outside | past | My neighbor was inside. | Moj komšija je bio unutra. | Мојот сосед беше внатре. | |
+| 24 | I'm outside | past | You all were downstairs. | Bili ste dole. | Бевте долу. | |
+| 25 | I'm outside | fut | You all will be upstairs. | Bićete gore. | Ќе бидете горе. | |
+| 26 | I'm outside | fut | You'll be there. | Bićeš tamo. | Ќе бидеш таму. | |
+| 27 | I'll wait for you outside | pres | She's waiting for them inside. | Čeka ih unutra. | Ги чека внатре. | |
+| 28 | I'll wait for you outside | pres | You're waiting for me outside. | Čekaš me napolju. | Ме чекаш надвор. | |
+| 29 | I'll wait for you outside | fut | You'll wait for us downstairs. | Čekaćeš nas dole. | Ќе нè чекаш долу. | |
+| 30 | I'll wait for you outside | fut | You'll wait for me downstairs. | Čekaćeš me dole. | Ќе ме чекаш долу. | |
+| 31 | it's cold today | pres | It's warm. | Toplo je. | Топло е. | |
+| 32 | it's cold today | pres | It's cold. | Hladno je. | Студено е. | |
+| 33 | it's cold today | past | It was hot this weekend. | Bilo je vruće ovog vikenda. | Беше жешко овој викенд. | |
+| 34 | it's cold today | past | It was cold. | Bilo je hladno. | Беше студено. | |
+| 35 | it's cold today | fut | It'll be cold today. | Biće hladno danas. | Ќе биде студено денес. | |
+| 36 | it's cold today | fut | It'll be warm tonight. | Biće toplo večeras. | Ќе биде топло вечерва. | |
+
+## New — extra words that can join any scene
+
+Each one shows up in ~30% of cards for scenes where it fits. One example each.
+
+| # | English | Srpski | Македонски | Example (EN · SR · MK) | OK? |
+|---|---|---|---|---|---|
+| 1 | maybe | možda | можеби | Maybe I'll go to the park soon. · Možda ću ići u park uskoro. · Можеби ќе одам во парк наскоро. | |
+| 2 | I guess | valjda | ваљда | I guess you'll be upstairs. · Valjda ćeš biti gore. · Ваљда ќе бидеш горе. | |
+| 3 | unfortunately | nažalost | за жал | Unfortunately, he only has five minutes. · Nažalost, ima samo pet minuta. · За жал, има само пет минути. | |
+| 4 | luckily | srećom | за среќа | Luckily, you all didn't help our daughter. · Srećom, niste pomogle našoj ćerki. · За среќа, не ѝ помогнавте на ќерка ни. | |
+| 5 | of course | naravno | секако | Of course, they'll send Dimitrij a message tomorrow. · Naravno, poslaće poruku Dimitriju sutra. · Секако, ќе му пратат порака на Димитриј утре. | |
+| 6 | by the way | inače | инаку | By the way, we lived near the church. · Inače, živeli smo blizu crkve. · Инаку, живеевме близу до црквата. | |
+| 7 | probably | verovatno | веројатно | My parents probably didn't live in Paris. · Moji roditelji verovatno nisu živeli u Parizu. · Моите родители веројатно не живееја во Париз. | |
+| 8 | really | stvarno/baš | навистина/баш | You really want to go to Sofia today. · Stvarno hoćeš da ideš u Sofiju danas. · Навистина сакаш да одиш во Софија денес. | |
+| 9 | finally | konačno/najzad | конечно | You all finally found the keys at the restaurant. · Konačno ste našle ključeve u restoranu. · Конечно ги најдовте клучевите во ресторанот. | |
+| 10 | definitely | sigurno | сигурно | They'll definitely wait for us outside. · Sigurno će nas čekati napolju. · Сигурно ќе нè чекаат надвор. | |
+| 11 | quickly | brzo | брзо | You'll quickly go to the office. · Brzo ćeš ići u kancelariju. · Брзо ќе одиш во канцеларија. | |
+| 12 | together | zajedno | заедно | We're here together. · Zajedno smo ovde. · Заедно сме тука. | |
+| 13 | again | opet/ponovo | пак/повторно | You all will talk with my friends about Belgrade again. · Opet ćete pričati sa mojim prijateljima o Beogradu. · Пак ќе зборувате со моите пријатели за Белград. | |
+| 14 | right away | odmah | веднаш | I'll go to the bank right away. · Odmah ću ići u banku. · Веднаш ќе одам во банка. | |
+
+## New — yes/no questions (made from ~20% of statement cards)
+
+Serbian shows the li form; the da li form is accepted too.
+
+| # | English | Srpski (shown) | Srpski (also accepted) | Македонски | OK? |
+|---|---|---|---|---|---|
+| 1 | Do you all wake up at six today? | Budite li se u šest danas? | Da li se budite u šest danas? | Дали се будите во шест денес? | |
+| 2 | Was your brother at your neighbor's again this weekend? | Je li tvoj brat opet bio kod tvog komšije ovog vikenda? | Da li je tvoj brat opet bio kod tvog komšije ovog vikenda? | Дали брат ти пак беше кај твојот сосед овој викенд? | |
+| 3 | Will you all buy fruit at the store together? | Hoćete li kupiti zajedno voće u prodavnici? | Da li ćete kupiti zajedno voće u prodavnici? | Дали ќе купите заедно овошје во продавницата? | |
+| 4 | Did you all want hot milk? | Jeste li hteli vruće mleko? | Da li ste hteli vruće mleko? | Дали сакавте жешко млеко? | |
+| 5 | Are they waiting for you all inside? | Čekaju li vas unutra? | Da li vas čekaju unutra? | Дали ве чекаат внатре? | |
+| 6 | Are you waiting for Konstantina? | Čekaš li Konstantinu? | Da li čekaš Konstantinu? | Дали ја чекаш Константина? | |
+| 7 | Did you all come around ten? | Jeste li došle oko deset? | Da li ste došle oko deset? | Дали дојдовте околу десет? | |
+| 8 | Did you buy four apples at the market? | Jesi li kupila četiri jabuke na pijaci? | Da li si kupila četiri jabuke na pijaci? | Дали купи четири јаболка на пазарот? | |
+| 9 | Will you go to Novi Sad on Wednesday? | Hoćeš li ići u Novi Sad u sredu? | Da li ćeš ići u Novi Sad u sredu? | Дали ќе одиш во Нови Сад во среда? | |
+| 10 | Did you meet Luka in Belgrade? | Jesi li upoznao Luku u Beogradu? | Da li si upoznao Luku u Beogradu? | Дали го запозна Лука во Белград? | |
+| 11 | Do you all go to Sara's every day? | Idete li kod Sare svaki dan? | Da li idete kod Sare svaki dan? | Дали одите кај Сара секој ден? | |
+| 12 | Are your friends traveling to Paris together? | Putuju li tvoji prijatelji zajedno u Pariz? | Da li tvoji prijatelji putuju zajedno u Pariz? | Дали твоите пријатели патуваат заедно во Париз? | |
+| 13 | Did they lose the ticket? | Jesu li izgubile kartu? | Da li su izgubile kartu? | Дали го изгубија билетот? | |
+| 14 | Will you watch a movie again? | Hoćeš li opet gledati film? | Da li ćeš opet gledati film? | Дали пак ќе гледаш филм? | |
+| 15 | Are you staying home today? | Ostaješ li kod kuće danas? | Da li ostaješ kod kuće danas? | Дали остануваш дома денес? | |
+| 16 | Will you be hungry? | Hoćeš li biti gladan? | Da li ćeš biti gladan? | Дали ќе бидеш гладен? | |
+| 17 | Will you all eat two bureks? | Hoćete li pojesti dva bureka? | Da li ćete pojesti dva bureka? | Дали ќе изедете два бурека? | |
+| 18 | Will they help Jovana? | Hoće li pomoći Jovani? | Da li će pomoći Jovani? | Дали ќе ѝ помогнат на Јована? | |
+
+## New — word sets
+
+| Set | English | Srpski | Македонски | OK? |
+|---|---|---|---|---|
+| where | here | ovde | тука/овде | |
+| where | there | tamo | таму | |
+| where | outside | napolju (being there) · napolje (going there) | надвор | |
+| where | inside | unutra | внатре | |
+| where | upstairs | gore | горе | |
+| where | downstairs | dole | долу | |
+| out | for coffee | na kafu | на кафе | |
+| out | for lunch | na ručak | на ручек | |
+| out | for a drink | na piće | на пијачка | |
+| out | for a walk | u šetnju | на прошетка | |
+| out | to the movies | u bioskop | во кино | |
+| out | to the gym | u teretanu | во теретана | |
+| out | outside (let's go outside) | napolje | надвор | |
+
+## New — verb
+
+| English | Srpski | Македонски | OK? |
+|---|---|---|---|
+| to be late | kasniti: kasnim kasniš kasni kasnimo kasnite kasne · kasnio kasnila | доцнам доцниш доцни доцниме доцните доцнат · доцнев доцнеше доцнеше доцневме доцневте доцнеа | |
+
+## New — fixed words in the scenes
+
+| English | Srpski | Македонски | OK? |
+|---|---|---|---|
+| I can't today, I have plans | … danas, imam obaveze | … денес, имам обврски | |
+| sorry (that) | izvini što / izvinite što | извини што / извинете што | |
+| let's | hajde da / ajde da | ајде да | |
+| where / what / when | gde · šta · kad/kada | каде · што · кога | |
