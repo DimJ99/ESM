@@ -78,6 +78,11 @@ export const ERROR_TYPES = {
   incomplete: 'Only part of the phrase',
   verb:       'Wrong verb',
   spelling:   'Spelling / stem',
+  prep:       'Wrong preposition',
+  missing:    'Part of the sentence missing',
+  extra:      'Extra words',
+  clitic:     'Clitic not in 2nd place (sam / je / mi …)',
+  vocab:      'Wrong word',
   blank:      'Gave up (blank)',
   other:      'Other',
 };
@@ -371,6 +376,7 @@ export function check(item, rawAnswer, { lenient }) {
 }
 
 export function itemKey(item) {
+  if (item.mod === 'sent') return `s|${item.lang}|${item.tid}|${item.tense}|${item.person}${item.neg ? '|neg' : ''}`;
   if (item.mod === 'adj') return `a|${item.lang}|${item.adjId}|${item.kind}|${item.detail ?? ''}|${item.num}|${item.ag ?? ''}`;
   if (item.mod === 'pron') return `p|${item.lang}|${item.kind}|${item.pid}|${item.detail ?? ''}`;
   if (item.mod === 'noun') return `n|${item.lang}|${item.nounId}|${item.kind}|${item.detail ?? ''}|${item.num ?? ''}`;

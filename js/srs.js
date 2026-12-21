@@ -13,15 +13,16 @@ import { NOUN_BY_ID, buildNounPool, nounSkills, nounForms, NOUN_BLAME, nounNumbe
 import { CONNECTOR_BY_ID, buildConnPool, connSkills, connForms, connSkillName, CONN_SKILL_KINDS } from './connEngine.js';
 import { buildPronPool, pronSkills, pronForms, pronBlame, pronSkillName, pronWordKind, PRON_SKILL_KINDS } from './pronEngine.js';
 import { ADJ_BY_ID, buildAdjPool, adjSkills, adjForms, adjBlame, adjSkillName, ADJ_SKILL_KINDS } from './adjEngine.js';
+import { buildSentPool, sentSkills, resolveBlame, sentSkillName, SENT_SKILL_KINDS, sentExists } from './sentEngine.js';
 
 // Practice modules. Items carry mod: undefined (verbs), 'noun' or 'conn'.
-export const MODULES = { verbs: 'Verbs', nouns: 'Nouns', adjectives: 'Adjectives', pronouns: 'Pronouns', connectors: 'Connectors' };
-export const modOf = item => ({ noun: 'nouns', conn: 'connectors', pron: 'pronouns', adj: 'adjectives' })[item.mod] || 'verbs';
-export const attemptMod = a => ({ n: 'nouns', c: 'connectors', p: 'pronouns', a: 'adjectives' })[a.mod] || 'verbs';
+export const MODULES = { verbs: 'Verbs', nouns: 'Nouns', adjectives: 'Adjectives', pronouns: 'Pronouns', connectors: 'Connectors', sentences: 'Sentences' };
+export const modOf = item => ({ noun: 'nouns', conn: 'connectors', pron: 'pronouns', adj: 'adjectives', sent: 'sentences' })[item.mod] || 'verbs';
+export const attemptMod = a => ({ n: 'nouns', c: 'connectors', p: 'pronouns', a: 'adjectives', s: 'sentences' })[a.mod] || 'verbs';
 const stemKind = item => item.mod === 'noun' ? 'nstem' : item.mod === 'conn' ? 'conn' : item.mod === 'pron' ? pronWordKind(item)
-  : item.mod === 'adj' ? 'astem' : 'stem';
+  : item.mod === 'adj' ? 'astem' : item.mod === 'sent' ? 'svoc' : 'stem';
 // The word an item is about, so it isn't repeated back to back.
-const wordId = x => x && (x.verbId || x.adjId || x.nounId || x.connId || x.pid);
+const wordId = x => x && (x.verbId || x.adjId || x.nounId || x.connId || x.pid || x.tid);
 const WORD_KINDS = ['nstem', 'npl', 'conn', 'pper', 'pposs', 'pdw', 'astem'];
 
 export const DAY = 86400000;
@@ -97,6 +98,7 @@ export function skillsOf(item) {
   if (item.mod === 'conn') return connSkills(item);
   if (item.mod === 'pron') return pronSkills(item);
   if (item.mod === 'adj') return adjSkills(item);
+  if (item.mod === 'sent') return sentSkills(item, skillsOf);
   const verb = VERB_BY_ID[item.verbId];
   const { lang, tense, aspect } = item;
   const out = [
@@ -122,7 +124,8 @@ const BLEED = new Set(['bleed', 'language']);
 export const bleedKey = item => item.mod === 'noun' ? `bleed|${item.lang}|n:${item.nounId}`
   : item.mod === 'conn' ? `bleed|${item.lang}|c:${item.connId}`
   : item.mod === 'pron' ? `bleed|${item.lang}|p:${item.pid}`
-  : item.mod === 'adj' ? `bleed|${item.lang}|a:${item.adjId}` : `bleed|${item.lang}|${item.verbId}`;
+  : item.mod === 'adj' ? `bleed|${item.lang}|a:${item.adjId}` : item.mod === 'sent' ? `bleed|${item.lang}|s:${item.tid}`
+  : `bleed|${item.lang}|${item.verbId}`;
 
 // Spelling slips: near the end of the word = the ending, earlier = the stem.
 function spellingBlame(answer, expected) {
@@ -135,6 +138,7 @@ function spellingBlame(answer, expected) {
 
 // Per-skill grades for one answer. `target` is the skill the prompt was built around.
 export function attribute(item, outcome, answer, hinted) {
+  if (item.mod === 'sent') return attributeSentence(item, outcome, hinted);
   const skills = skillsOf(item);
   const grades = Object.fromEntries(skills.map(s => [s, 'good']));
   const set = (k, g) => skills.filter(s => kind(s) === k).forEach(s => { grades[s] = g; });
@@ -172,6 +176,24 @@ export function attribute(item, outcome, answer, hinted) {
   return grades;
 }
 
+// Sentences: each wrong chunk already names the skill it failed; everything else in the
+// sentence counts as a success. Missing special letters make the word skills "hard".
+function attributeSentence(item, outcome, hinted) {
+  const skills = skillsOf(item);
+  const grades = Object.fromEntries(skills.map(s => [s, 'good']));
+  for (const k of outcome.hard || []) if (grades[k]) grades[k] = 'hard';
+  if (outcome.result === 'wrong') {
+    const blamed = resolveBlame(item, outcome.blame || [], skillsOf);
+    for (const k of blamed) grades[k] = 'again';
+    // gave up / couldn't decode anything: the skill this card was built around takes it
+    if (!blamed.length && outcome.error !== 'extra' && outcome.error !== 'script' && item.target) grades[item.target] = 'again';
+    if (outcome.error === 'script') for (const s of skills) if (/^(svoc|nstem|stem)\|/.test(s)) grades[s] = 'hard';
+  }
+  // the hint shows the dictionary words: the words themselves don't grow, the grammar still does
+  if (hinted) for (const s of skills) if (/^(svoc|nstem|astem|sword|stem)\|/.test(s) && grades[s] === 'good') grades[s] = 'hard';
+  return grades;
+}
+
 // ms: time to answer (null when unknown, e.g. older saved answers).
 export function applyAnswer(state, item, outcome, answer, hinted, now = Date.now(), ms = null) {
   const grades = attribute(item, outcome, answer, hinted);
@@ -188,7 +210,7 @@ let poolCache = { sig: '', pool: [], bySkill: new Map() };
 function indexedPool(settings) {
   const sig = JSON.stringify(settings);
   if (poolCache.sig !== sig) {
-    const build = { nouns: buildNounPool, connectors: buildConnPool, pronouns: buildPronPool, adjectives: buildAdjPool }[settings.module] || buildPool;
+    const build = { nouns: buildNounPool, connectors: buildConnPool, pronouns: buildPronPool, adjectives: buildAdjPool, sentences: buildSentPool }[settings.module] || buildPool;
     const pool = build(settings).map(it => ({ ...it, skills: skillsOf(it) }));
     const bySkill = new Map();
     for (const it of pool) for (const s of it.skills) {
@@ -351,6 +373,19 @@ export function pickNext(state, recent = [], now = Date.now()) {
 export function rebuildSkills(attempts) {
   const state = { skills: {} };
   for (const a of attempts) {
+    if (a.mod === 's') {
+      // sentences: the answer is too long to keep, so replay the skills that failed
+      const item = { mod: 'sent', lang: a.l, tid: a.ti, tense: a.te, person: a.p, neg: !!a.n, g: a.g, fill: a.fi };
+      if (!sentExists(item)) continue;
+      let skills;
+      try { skills = skillsOf(item); } catch { continue; }
+      const failed = new Set(a.f || []);
+      const fast = fastEnough(a.ms ?? null, a.a || '');
+      const wordSkill = k => /^(svoc|nstem|astem|sword|stem)\|/.test(k);
+      for (const k of skills) state.skills[k] = schedule(state.skills[k], failed.has(k) ? 'again' : a.h && wordSkill(k) ? 'hard' : 'good', a.t, fast);
+      for (const k of failed) if (!skills.includes(k)) state.skills[k] = schedule(state.skills[k], 'again', a.t, fast);
+      continue;
+    }
     if (a.mod === 'n' || a.mod === 'c' || a.mod === 'p' || a.mod === 'a') {
       const item = a.mod === 'n' ? { mod: 'noun', lang: a.l, nounId: a.nn, kind: a.k, detail: a.d, num: a.nu, n: a.c }
         : a.mod === 'c' ? { mod: 'conn', lang: a.l, connId: a.cn }
@@ -401,6 +436,8 @@ export function skillName(key) {
   if (k0 in CONN_SKILL_KINDS) return connSkillName(key);
   if (k0 in PRON_SKILL_KINDS) return pronSkillName(key);
   if (k0 in ADJ_SKILL_KINDS) return adjSkillName(key);
+  if (k0 in SENT_SKILL_KINDS) return sentSkillName(key);
+  if (k0 === 'bleed' && /\|s:/.test(key)) return `bleed · ${key.split(':')[1]}`;
   if (k0 === 'bleed' && /\|a:/.test(key)) return `bleed · ${adjSkillName(`astem|${key.split('|')[1]}|${key.split(':')[1]}`).replace('adjective · ', '')}`;
   if (k0 === 'bleed' && /\|p:/.test(key)) return `bleed · ${pronSkillName(`pper|${key.split('|')[1]}|${key.split(':')[1]}`).replace('pronoun · ', '')}`;
   if (k0 === 'bleed' && /\|[nc]:/.test(key)) {
@@ -441,7 +478,7 @@ export function skillName(key) {
 export const SKILL_KINDS = {
   end: 'Endings', agr: 'Gender agreement', tns: 'Tense formation',
   neg: 'Negation', asp: 'Aspect choice', stem: 'Verb stems', bleed: 'Language bleed',
-  ...NOUN_SKILL_KINDS, ...CONN_SKILL_KINDS, ...PRON_SKILL_KINDS, ...ADJ_SKILL_KINDS,
+  ...NOUN_SKILL_KINDS, ...CONN_SKILL_KINDS, ...PRON_SKILL_KINDS, ...ADJ_SKILL_KINDS, ...SENT_SKILL_KINDS,
 };
 
 // Which module a skill belongs to.
@@ -451,6 +488,7 @@ export function skillMod(key) {
   if (k in CONN_SKILL_KINDS || key.includes('|c:')) return 'connectors';
   if (k in PRON_SKILL_KINDS || key.includes('|p:')) return 'pronouns';
   if (k in ADJ_SKILL_KINDS || key.includes('|a:')) return 'adjectives';
+  if (k in SENT_SKILL_KINDS || key.includes('|s:')) return 'sentences';
   return 'verbs';
 }
 

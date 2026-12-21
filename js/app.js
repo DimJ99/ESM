@@ -9,6 +9,8 @@ import { PERSONAL_BY_ID, POSSESSIVE_BY_ID, DRILL_BY_ID, DRILL_SKILLS, SR_CASES, 
 import { ADJ_BY_ID, KIND_NAMES as ADJ_KIND_NAMES, checkAdj, adjTwin, withNoun, adjHint, adjNote, adjLabel, adjEnglish,
   adjBase, adjForms } from './adjEngine.js';
 import { agreeSR } from './nounEngine.js';
+import { checkSent, sentTwin, withFill, sentHint, sentLabel, sentNote, buildSentence, SENT_THEMES, sentTheme, sentExists,
+  TEMPLATE_BY_ID } from './sentEngine.js';
 import { pickNext, skillName, SKILL_KINDS, MASTERED_DAYS, LEECH_LAPSES, TARGET, fastEnough, MODULES, modOf } from './srs.js';
 
 const $ = id => document.getElementById(id);
@@ -33,7 +35,8 @@ const mod = () => state.settings.module || 'verbs';
 const checkItem = (item, raw) => item.mod === 'noun' ? checkNoun(item, raw, state.settings)
   : item.mod === 'conn' ? checkConn(item, raw, state.settings)
   : item.mod === 'pron' ? checkPron(item, raw, state.settings)
-  : item.mod === 'adj' ? checkAdj(item, raw, state.settings) : check(item, raw, state.settings);
+  : item.mod === 'adj' ? checkAdj(item, raw, state.settings)
+  : item.mod === 'sent' ? checkSent(item, raw, state.settings) : check(item, raw, state.settings);
 const blank = '<span class="blank">___</span>';
 
 // Twin mode: one English prompt, answered in both languages back to back. The first
@@ -57,8 +60,9 @@ function pickTwin() {
   if (item.mod) {
     if (item.mod === 'noun') item = withNumber(item);
     if (item.mod === 'adj') item = { ...withNoun(item, true), target: item.target };
+    if (item.mod === 'sent') item = { ...withFill(item), target: item.target };
     const twin = item.mod === 'noun' ? nounTwin(item) : item.mod === 'pron' ? pronTwin(item)
-      : item.mod === 'adj' ? adjTwin(item) : connTwin(item);
+      : item.mod === 'adj' ? adjTwin(item) : item.mod === 'sent' ? sentTwin(item) : connTwin(item);
     if (twin) {
       twinNext = { ...twin, twin: 2 };
       item.twin = 1;
@@ -86,6 +90,7 @@ function next() {
   let item = test ? test.items[test.results.length] : twinMode() ? pickTwin() : pickNext(state, recent);
   if (item?.mod === 'noun') item = withNumber(item);
   if (item?.mod === 'adj' && !item.nounId) item = { ...withNoun(item), target: item.target };
+  if (item?.mod === 'sent' && !item.fill) item = { ...withFill(item), target: item.target };
   $('test-result').hidden = true;
   $('card').hidden = !item;
   $('empty').hidden = !!item;
@@ -102,16 +107,18 @@ function next() {
   const card = $('card');
   card.dataset.lang = item.lang;
   document.body.style.setProperty('--accent', `var(--${item.lang})`);
-  $('word').classList.toggle('sentence', item.mod === 'conn' || (item.mod === 'pron' && item.kind === 'drill'));
+  $('word').classList.toggle('sentence', item.mod === 'conn' || item.mod === 'sent' || (item.mod === 'pron' && item.kind === 'drill'));
   $('subword').hidden = !item.mod;
   $('subword').textContent = '';
   if (item.mod === 'noun') renderNounPrompt(item);
   else if (item.mod === 'conn') renderConnPrompt(item);
   else if (item.mod === 'pron') renderPronPrompt(item);
   else if (item.mod === 'adj') renderAdjPrompt(item);
+  else if (item.mod === 'sent') renderSentPrompt(item);
   else renderVerbPrompt(item);
   $('hint-btn').className = 'hint-pill';
-  $('hint-btn').textContent = (item.mod === 'noun' ? 'Hint: gender & type' : item.mod === 'conn' ? 'Hint: first letter' : item.mod === 'pron' || item.mod === 'adj' ? 'Hint'
+  $('hint-btn').textContent = (item.mod === 'noun' ? 'Hint: gender & type' : item.mod === 'conn' ? 'Hint: first letter' : item.mod === 'sent' ? 'Hint: show the words'
+    : item.mod === 'pron' || item.mod === 'adj' ? 'Hint'
     : item.lang === 'sr' ? 'Hint: show infinitive' : 'Hint: show dictionary form') + (test ? ' (counts as missed)' : '');
   $('feedback').hidden = true;
   $('conj').hidden = true;
@@ -124,7 +131,9 @@ function next() {
   input.readOnly = false;
   input.className = '';
   input.lang = lang.tag;
-  input.placeholder = item.lang === 'sr' ? 'napiši oblik…' : 'напиши облик…';
+  input.placeholder = item.mod === 'sent' ? (item.lang === 'sr' ? 'napiši celu rečenicu…' : 'напиши ја целата реченица…')
+    : item.lang === 'sr' ? 'napiši oblik…' : 'напиши облик…';
+  $('card').classList.toggle('sent', item.mod === 'sent');
   $('submit').textContent = 'Check';
 
   $('keys').innerHTML = lang.extraKeys.map(k => `<button type="button" data-k="${k}">${k}</button>`).join('');
@@ -248,6 +257,37 @@ function renderConnPrompt(item) {
   $('subword').innerHTML = esc(c.prompt);
 }
 
+// Sentences: the English sentence only — the words to build with stay hidden until the hint.
+function renderSentPrompt(item) {
+  const t = TEMPLATE_BY_ID[item.tid];
+  $('chips').innerHTML = [twinChip(item), `<span class="chip ctype"><span class="eng">${esc(SENT_THEMES[t.theme] || t.theme)}</span></span>`]
+    .filter(Boolean).join('');
+  $('word').textContent = buildSentence(item).en;
+  $('subword').hidden = true;
+}
+
+// After a sentence: each part, what you wrote for it and what went wrong, plus the other language.
+function sentTable(item) {
+  const out = current.outcome;
+  const rows = (out?.chunks || []).map(c => {
+    const cls = { ok: 'ok', close: 'close', bad: 'bad', opt: 'opt' }[c.status] || 'opt';
+    const mark = { ok: '✓', close: '≈', bad: '✗', opt: '–' }[cls];
+    const detail = c.status === 'bad'
+      ? `${c.given ? `<s>${esc(c.given)}</s> · ` : ''}<span class="tag">${esc(ERROR_TYPES[c.error] || c.error || '')}</span>` : '';
+    return `<tr class="ch-${cls}"><th>${mark}</th><td><b>${esc(c.text)}</b><small>${esc(c.hint)}</small>${detail ? `<div>${detail}</div>` : ''}</td></tr>`;
+  }).join('');
+  const other = item.lang === 'sr' ? 'mk' : 'sr';
+  let otherLine = '';
+  if (!item.twin) {
+    const twin = sentTwin(item);
+    if (twin) otherLine = `<p class="conj-note"><span class="l ${other}">${LANGS[other].short}</span> ${esc(buildSentence(twin).canonical)}</p>`;
+  }
+  const extra = out?.extra?.length ? `<p class="conj-note">Extra words: <s>${esc(out.extra.join(' '))}</s></p>` : '';
+  const note = sentNote(item);
+  return `<div class="conj-title"><b>${esc(buildSentence(item).en)}</b></div><table class="chunks"><tbody>${rows}</tbody></table>` +
+    extra + otherLine + (note ? `<p class="conj-note">${esc(note)}</p>` : '');
+}
+
 function showHint() {
   if (answered || !current) return;
   hinted = true;
@@ -259,6 +299,8 @@ function showHint() {
     $('hint-btn').innerHTML = esc(pronHint(item));
   } else if (item.mod === 'adj') {
     $('hint-btn').innerHTML = esc(adjHint(item));
+  } else if (item.mod === 'sent') {
+    $('hint-btn').innerHTML = `<span class="sent-hint">${sentHint(item).map(w => `<span>${esc(w)}</span>`).join('<i>·</i>')}</span>`;
   } else if (item.mod === 'conn') {
     const c = CONNECTOR_BY_ID[item.connId];
     $('hint-btn').innerHTML = `${esc(c.en)} · starts with <b>${esc(c[item.lang].ans[0])}…</b>`;
@@ -279,6 +321,7 @@ function submit(reveal = false) {
   if (!reveal && !raw.trim()) return shake();
 
   const outcome = checkItem(current.item, raw);
+  current.outcome = outcome;
   const ms = reveal ? null : performance.now() - shownAt;
   let failed = [];
   if (test) {
@@ -342,11 +385,12 @@ function answerLine(item, expected) {
   if (item.mod === 'conn') return esc(CONNECTOR_BY_ID[item.connId][item.lang].frame).replace('___', b);
   if (item.mod === 'pron') return item.kind === 'drill' ? esc(DRILL_BY_ID[item.pid][item.lang].frame).replace('___', b) : b;
   if (item.mod === 'adj') return item.kind === 'agree' ? esc(frameText(item)).replace('___', b) : b;
+  if (item.mod === 'sent') return b;
   return `<span class="pron" data-person="${item.person}">${esc(current.pronoun.text)}</span> ${esc(expected)}`;
 }
 
 const tableFor = item => item.mod === 'noun' ? nounTable(item) : item.mod === 'conn' ? connInfo(item)
-  : item.mod === 'pron' ? pronTable(item) : item.mod === 'adj' ? adjTable(item) : conjTable(item);
+  : item.mod === 'pron' ? pronTable(item) : item.mod === 'adj' ? adjTable(item) : item.mod === 'sent' ? sentTable(item) : conjTable(item);
 
 // Every form of the noun, the one asked highlighted: Serbian cases × number, Macedonian
 // article forms × number, or the possessive for every owner.
@@ -528,7 +572,7 @@ const checkpointLang = c => c.lang || (Object.keys(c.byLang).length === 1 ? Obje
 // Checkpoints are tracked per language and per module.
 const checkpointKey = c => `${checkpointLang(c)}|${c.mod || 'verbs'}`;
 const BREAKDOWN = { case: 'cases in context', count: 'counting', own: 'possessives', art: 'articles', pl: 'plurals', ...CONN_GROUPS,
-  ...DRILL_SKILLS, form: 'personal forms (long / short)', poss: 'possessive forms', ...ADJ_KIND_NAMES };
+  ...DRILL_SKILLS, form: 'personal forms (long / short)', poss: 'possessive forms', ...ADJ_KIND_NAMES, ...SENT_THEMES };
 const breakdownLabel = k => BREAKDOWN[k] || TENSES[k]?.en || k;
 
 function renderTestBar() {
@@ -838,6 +882,7 @@ function wordPanels(s, m) {
   const groupOf = a => m === 'connectors' ? CONNECTOR_BY_ID[a.cn]?.group
     : m === 'pronouns' ? (a.k === 'drill' ? DRILL_BY_ID[a.pi]?.skill : a.k)
     : m === 'adjectives' ? a.k
+    : m === 'sentences' ? TEMPLATE_BY_ID[a.ti]?.theme
     : a.k === 'case' ? `case:${FRAMES[a.d]?.c}` : a.k;
   const label = k => k.startsWith('case:') ? `${CASE_NAMES[+k.slice(5)]} <small>cases in context</small>` : breakdownLabel(k);
   let html = '';
@@ -853,12 +898,12 @@ function wordPanels(s, m) {
       if (a.ok) x.ok++;
       t.set(k, x);
     }
-    html += `<div class="panel"><h2>${LANGS[l].name} · by ${m === 'connectors' ? 'group' : m === 'pronouns' ? 'skill' : 'construction'}</h2>` +
+    html += `<div class="panel"><h2>${LANGS[l].name} · by ${m === 'connectors' ? 'group' : m === 'pronouns' ? 'skill' : m === 'sentences' ? 'theme' : 'construction'}</h2>` +
       bars([...t].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => accRow(label(k), v)), { fmt: accFmt }) + `</div>`;
   }
   const words = new Map();
   for (const a of s.list) {
-    const id = m === 'nouns' ? a.nn : m === 'pronouns' ? `${a.k}:${a.pi}` : m === 'adjectives' ? a.ai : a.cn;
+    const id = m === 'nouns' ? a.nn : m === 'pronouns' ? `${a.k}:${a.pi}` : m === 'adjectives' ? a.ai : m === 'sentences' ? a.ti : a.cn;
     const k = `${a.l}|${id}`;
     const x = words.get(k) || { n: 0, ok: 0, l: a.l, id };
     x.n++;
@@ -867,10 +912,13 @@ function wordPanels(s, m) {
   }
   const weak = [...words.values()].filter(w => w.n >= 3).sort((a, b) => a.ok / a.n - b.ok / b.n).slice(0, 8);
   if (weak.length) {
-    html += `<div class="panel"><h2>Weakest ${m}</h2><p class="sub">at least 3 attempts</p>` +
+    html += `<div class="panel"><h2>Weakest ${m === 'sentences' ? 'scenes' : m}</h2><p class="sub">at least 3 attempts</p>` +
       bars(weak.map(w => {
         let name, en;
-        if (m === 'adjectives') {
+        if (m === 'sentences') {
+          name = TEMPLATE_BY_ID[w.id]?.title || w.id;
+          en = SENT_THEMES[TEMPLATE_BY_ID[w.id]?.theme] || '';
+        } else if (m === 'adjectives') {
           name = ADJ_BY_ID[w.id] ? adjBase(ADJ_BY_ID[w.id], w.l) : w.id;
           en = ADJ_BY_ID[w.id]?.en;
         } else if (m === 'pronouns') {
@@ -891,7 +939,8 @@ function wordPanels(s, m) {
 // One-line description of a prompt for the stats lists.
 function describe(item) {
   if (item.mod) {
-    const label = item.mod === 'noun' ? nounLabel(item) : item.mod === 'pron' ? pronLabel(item) : item.mod === 'adj' ? adjLabel(item) : connLabel(item);
+    const label = item.mod === 'noun' ? nounLabel(item) : item.mod === 'pron' ? pronLabel(item) : item.mod === 'adj' ? adjLabel(item)
+      : item.mod === 'sent' ? sentLabel(item) : connLabel(item);
     return `<span class="l ${item.lang}">${LANGS[item.lang].short}</span> · ${esc(label)}`;
   }
   const L = LANGS[item.lang];
@@ -903,7 +952,8 @@ function describe(item) {
     `<span class="pron" data-person="${item.person}">${esc(pron)}</span>${gtag}`;
 }
 
-const itemExists = item => item.mod === 'noun' ? !!NOUN_BY_ID[item.nounId]?.[item.lang]
+const itemExists = item => item.mod === 'sent' ? sentExists(item) && !!item.fill
+  : item.mod === 'noun' ? !!NOUN_BY_ID[item.nounId]?.[item.lang]
   : item.mod === 'conn' ? !!CONNECTOR_BY_ID[item.connId]?.[item.lang]
   : item.mod === 'adj' ? !!(ADJ_BY_ID[item.adjId]?.[item.lang] && NOUN_BY_ID[item.nounId]?.[item.lang])
   : item.mod === 'pron' ? !!(item.kind === 'drill' ? DRILL_BY_ID[item.pid]?.[item.lang] : item.kind === 'form' ? PERSONAL_BY_ID[item.pid] : POSSESSIVE_BY_ID[item.pid])

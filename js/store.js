@@ -25,6 +25,7 @@ export function encodeItem(item) {
   if (item.mod === 'conn') return { mod: 'c', l: item.lang, cn: item.connId };
   if (item.mod === 'pron') return { mod: 'p', l: item.lang, k: item.kind, pi: item.pid, d: item.detail };
   if (item.mod === 'adj') return { mod: 'a', l: item.lang, ai: item.adjId, k: item.kind, d: item.detail, nu: item.num, ag: item.ag, nn: item.nounId };
+  if (item.mod === 'sent') return { mod: 's', l: item.lang, ti: item.tid, te: item.tense, p: item.person, n: item.neg ? 1 : 0, g: item.g, fi: item.fill };
   return { l: item.lang, v: item.verbId, te: item.tense, p: item.person, g: item.gender, n: item.neg ? 1 : 0, pf: item.aspect === 'pf' ? 1 : 0 };
 }
 export function decodeItem(a) {
@@ -32,6 +33,7 @@ export function decodeItem(a) {
   if (a.mod === 'c') return { mod: 'conn', lang: a.l, connId: a.cn };
   if (a.mod === 'p') return { mod: 'pron', lang: a.l, kind: a.k, pid: a.pi, detail: a.d };
   if (a.mod === 'a') return { mod: 'adj', lang: a.l, adjId: a.ai, kind: a.k, detail: a.d, num: a.nu, ag: a.ag, nounId: a.nn };
+  if (a.mod === 's') return { mod: 'sent', lang: a.l, tid: a.ti, tense: a.te, person: a.p, neg: !!a.n, g: a.g, fill: a.fi };
   return { lang: a.l, verbId: a.v, tense: a.te, person: a.p, gender: a.g ?? null, neg: !!a.n, aspect: a.pf ? 'pf' : 'impf' };
 }
 
@@ -76,7 +78,7 @@ export function record(state, item, outcome, answer, hinted, ms = null) {
 
   state.attempts.push({
     t: Date.now(), ...encodeItem(item), ok: outcome.result === 'wrong' ? 0 : outcome.result === 'close' ? 2 : 1,
-    e: outcome.error, a: answer.slice(0, 60), h: hinted ? 1 : 0, f: failed,
+    e: outcome.error, a: answer.slice(0, item.mod === 'sent' ? 200 : 60), h: hinted ? 1 : 0, f: failed,
     ...(ms != null && { ms: Math.round(ms), fast: fastEnough(ms, outcome.expected || '') ? 1 : 0 }),
   });
   save(state);

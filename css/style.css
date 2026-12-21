@@ -424,3 +424,20 @@ form { display: flex; gap: 8px; }
 
 .modpick { flex-wrap: wrap; }
 .modpick button { flex: 1 1 30%; }
+
+/* sentences */
+.sent-hint { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; justify-content: center; align-items: baseline; font-weight: 700; }
+.sent-hint i { color: var(--muted); font-style: normal; font-weight: 400; }
+.card.sent #answer { font-size: 17px; }
+.conj table.chunks { table-layout: fixed; }
+.conj table.chunks th { width: 2em; text-align: center; font-weight: 800; }
+.conj table.chunks td small { display: block; font-weight: 500; color: var(--muted); font-size: 12px; }
+.conj table.chunks td div { margin-top: 4px; font-weight: 500; font-size: 13.5px; }
+.conj table.chunks tr.ch-ok th { color: #5fd38d; }
+.conj table.chunks tr.ch-close th { color: #f2c14e; }
+.conj table.chunks tr.ch-bad th { color: var(--mk); }
+.conj table.chunks tr.ch-bad td > b { color: var(--text); }
+.conj table.chunks tr.ch-opt { opacity: .55; }
+.conj-note .l { font-weight: 800; margin-right: 4px; }
+.conj-note .l.sr { color: var(--sr); }
+.conj-note .l.mk { color: var(--mk); }

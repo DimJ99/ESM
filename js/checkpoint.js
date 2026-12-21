@@ -6,6 +6,7 @@ import { buildConnPool, CONNECTOR_BY_ID } from './connEngine.js';
 import { buildPronPool, pronGroup } from './pronEngine.js';
 import { buildAdjPool, withNoun } from './adjEngine.js';
 import { encodeItem } from './store.js';
+import { buildSentPool, withFill, sentTheme } from './sentEngine.js';
 
 export const CHECKPOINT_SIZE = 30;
 
@@ -36,7 +37,7 @@ function interleave(items) {
 // What a checkpoint breaks its score down by: tense for verbs, construction for nouns,
 // group for connectors.
 export const breakdownKey = item => item.mod === 'noun' ? item.kind : item.mod === 'conn' ? CONNECTOR_BY_ID[item.connId].group
-  : item.mod === 'pron' ? pronGroup(item) : item.mod === 'adj' ? item.kind : item.tense;
+  : item.mod === 'pron' ? pronGroup(item) : item.mod === 'adj' ? item.kind : item.mod === 'sent' ? sentTheme(item) : item.tense;
 
 // Nouns and connectors: balanced over constructions (or groups), then their variants,
 // each word used once where the pool allows.
@@ -86,6 +87,9 @@ export function buildCheckpoint(settings, n = CHECKPOINT_SIZE) {
   }
   if (settings.module === 'pronouns') {
     return balanced(buildPronPool(settings), pronGroup, it => `${it.lang}|${it.detail}`, it => `${it.lang}|${it.pid}|${it.detail}`, n);
+  }
+  if (settings.module === 'sentences') {
+    return balanced(buildSentPool(settings), sentTheme, it => `${it.lang}|${it.tense}`, it => `${it.lang}|${it.tid}`, n).map(it => withFill(it));
   }
   if (settings.module === 'connectors') {
     return balanced(buildConnPool(settings), it => CONNECTOR_BY_ID[it.connId].group, it => it.lang, it => it.lang + it.connId, n);
